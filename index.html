@@ -2,125 +2,111 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#000000">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>DROP · 落</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; overflow: hidden; background: #000; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #fff; user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: #000; font-family: sans-serif; color: #fff; user-select: none; }
+  canvas { position: fixed; top: 0; left: 0; z-index: 1; touch-action: none; display: block; }
   
-  /* 画布层 */
-  #gameCanvas { position: fixed; inset: 0; z-index: 1; touch-action: none; }
-  
-  /* 游戏内 HUD 层 (暂停、退出) */
-  #hud { position: fixed; top: env(safe-area-inset-top, 10px); left: 0; right: 0; padding: 15px 20px; z-index: 10; display: none; justify-content: space-between; pointer-events: none; }
-  #hud button { pointer-events: auto; background: rgba(255,255,255,0.15); border: none; color: #fff; padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: bold; backdrop-filter: blur(4px); }
-  #hud button:active { background: rgba(255,255,255,0.3); }
+  /* 顶部按钮 */
+  #topBar { position: fixed; top: 10px; left: 0; width: 100%; padding: 0 15px; z-index: 10; display: none; justify-content: space-between; }
+  .btn-small { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 8px 15px; border-radius: 20px; font-size: 14px; }
 
-  /* 全屏 UI 层 */
-  .screen { position: fixed; inset: 0; z-index: 20; background: rgba(0,0,0,0.9); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; transition: opacity 0.3s; }
-  .screen.hidden { opacity: 0; pointer-events: none; }
+  /* 弹窗层 */
+  .screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 20; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+  .screen.hidden { display: none; }
   
-  /* 排版和按钮 */
-  .title { font-size: 56px; font-weight: 900; letter-spacing: 8px; background: linear-gradient(180deg, #fff, #888); -webkit-background-clip: text; color: transparent; margin-bottom: 20px; }
-  .subtitle { font-size: 14px; letter-spacing: 2px; color: #aaa; margin-bottom: 40px; }
+  .title { font-size: 50px; font-weight: bold; margin-bottom: 10px; }
+  .subtitle { font-size: 14px; color: #888; margin-bottom: 30px; }
   
-  .btn-group { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 280px; }
-  button { padding: 16px; border-radius: 12px; border: 1px solid #333; background: #1a1a1a; color: #fff; font-size: 16px; font-weight: bold; letter-spacing: 1px; cursor: pointer; transition: 0.1s; }
-  button:active { background: #333; transform: scale(0.96); }
-  button.primary { background: #fff; color: #000; border-color: #fff; }
-  button.primary:active { background: #ccc; }
-  button.danger { background: #331111; color: #ff5555; border-color: #552222; }
+  .btn-group { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 260px; }
+  button { padding: 15px; border-radius: 10px; border: 1px solid #333; background: #111; color: #fff; font-size: 16px; font-weight: bold; width: 100%; outline: none; }
+  button:active { background: #333; }
+  button.primary { background: #fff; color: #000; }
 
   /* 列表 */
-  .list { width: 100%; max-width: 320px; max-height: 50vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; margin-bottom: 20px; }
-  .item { padding: 15px; border-radius: 10px; background: #1a1a1a; border: 1px solid #333; text-align: left; cursor: pointer; }
-  .item.active { border-color: #fff; background: #2a2a2a; }
-  .item-name { font-weight: bold; font-size: 15px; margin-bottom: 5px; }
-  .item-meta { font-size: 12px; color: #888; }
+  .list { width: 100%; max-width: 300px; height: 40vh; overflow-y: auto; border: 1px solid #333; border-radius: 10px; margin-bottom: 20px; }
+  .item { padding: 15px; border-bottom: 1px solid #222; text-align: left; }
+  .item:active { background: #222; }
+  .item-title { font-size: 15px; font-weight: bold; margin-bottom: 4px; }
+  .item-desc { font-size: 12px; color: #888; }
+  .item.active { background: #fff; color: #000; }
+  .item.active .item-desc { color: #555; }
 
-  /* 结算页 */
-  .grade { font-size: 80px; font-weight: 900; background: linear-gradient(180deg, #fff, #888); -webkit-background-clip: text; color: transparent; line-height: 1; margin-bottom: 10px; }
-  .score { font-size: 36px; font-weight: bold; margin-bottom: 20px; }
-  .stats { width: 100%; max-width: 280px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 30px; font-size: 14px; }
-  .stat-row { display: flex; justify-content: space-between; color: #aaa; }
-  .stat-row span:last-child { color: #fff; font-weight: bold; font-weight: monospace; }
-  
-  /* 隐藏输入框 */
+  /* 结算 */
+  .rs-grid { width: 100%; max-width: 260px; margin-bottom: 30px; text-align: left; font-size: 14px; color: #aaa; line-height: 2; }
+  .rs-grid span { float: right; color: #fff; font-weight: bold; }
+
   input[type="file"] { display: none; }
 </style>
 </head>
 <body>
 
-<canvas id="gameCanvas"></canvas>
+<canvas id="cvs"></canvas>
 
-<!-- 游戏内按钮 -->
-<div id="hud">
-  <button id="btnPause">⏸ 暂停</button>
-  <button id="btnExit">✖ 退出</button>
+<!-- 游戏内控制 -->
+<div id="topBar">
+  <button class="btn-small" id="btnPause">暂停</button>
+  <button class="btn-small" id="btnQuit">退出</button>
 </div>
 
-<!-- 1. 主界面 -->
-<div id="screenMenu" class="screen">
+<!-- 主界面 -->
+<div id="uiMenu" class="screen">
   <div class="title">DROP</div>
-  <div class="subtitle">4K RHYTHM GAME</div>
+  <div class="subtitle">4K RHYTHM</div>
   <div class="btn-group">
-    <button class="primary" id="btnMenuPlay">开始游戏</button>
-    <button id="btnMenuImport">导入本地歌曲</button>
-    <button id="btnMenuCustom">自制谱面 (录制模式)</button>
+    <button class="primary" onclick="goSelect()">开始游戏</button>
+    <button onclick="document.getElementById('fileAudio').click()">导入本地歌曲</button>
+    <button onclick="showScreen('uiCustom')">自制谱面模式</button>
   </div>
 </div>
 
-<!-- 2. 选曲界面 -->
-<div id="screenSelect" class="screen hidden">
-  <div class="subtitle">SELECT SONG</div>
+<!-- 选曲界面 -->
+<div id="uiSelect" class="screen hidden">
+  <div class="subtitle">请选择歌曲</div>
   <div class="list" id="songList"></div>
   <div class="btn-group">
-    <button class="primary" id="btnSelectStart">游玩选中歌曲</button>
-    <button id="btnSelectBack">返回</button>
+    <button class="primary" onclick="startGame(false)">开始游玩</button>
+    <button onclick="showScreen('uiMenu')">返回</button>
   </div>
 </div>
 
-<!-- 3. 自制界面 -->
-<div id="screenCustom" class="screen hidden">
-  <div class="subtitle">CUSTOM CHART</div>
-  <div style="color:#aaa; font-size:13px; line-height:1.6; margin-bottom:30px;">
-    录制模式：跟随音乐点击轨道，退出时会自动下载谱面文件 (.json)。<br>
-    导入模式：选择之前的谱面文件游玩。
-  </div>
+<!-- 自制界面 -->
+<div id="uiCustom" class="screen hidden">
+  <div class="subtitle">自制谱面</div>
   <div class="btn-group">
-    <button class="primary" id="btnCustomRecord">录制新谱面 (需先选歌)</button>
-    <button id="btnCustomImportJson">导入谱面 (.json) 游玩</button>
-    <button id="btnCustomBack">返回</button>
+    <button class="primary" onclick="startGame(true)">录制当前选中歌曲</button>
+    <button onclick="document.getElementById('fileJson').click()">导入谱面(.json)游玩</button>
+    <button onclick="showScreen('uiMenu')">返回</button>
   </div>
 </div>
 
-<!-- 4. 暂停界面 -->
-<div id="screenPause" class="screen hidden">
-  <div class="subtitle">PAUSED</div>
+<!-- 暂停界面 -->
+<div id="uiPause" class="screen hidden">
+  <div class="subtitle">游戏暂停</div>
   <div class="btn-group">
-    <button class="primary" id="btnPauseResume">继续游戏</button>
-    <button id="btnPauseRestart">重新开始</button>
-    <button class="danger" id="btnPauseQuit">退出到主菜单</button>
+    <button class="primary" onclick="resumeGame()">继续游戏</button>
+    <button onclick="startGame(App.isRec)">重新开始</button>
+    <button onclick="quitGame()">退出游戏</button>
   </div>
 </div>
 
-<!-- 5. 结算界面 -->
-<div id="screenResult" class="screen hidden">
-  <div class="subtitle">RESULT</div>
-  <div class="grade" id="rsGrade">S</div>
-  <div class="score" id="rsScore">0</div>
-  <div class="stats">
-    <div class="stat-row"><span>PERFECT</span><span id="rsPerfect">0</span></div>
-    <div class="stat-row"><span>GREAT</span><span id="rsGreat">0</span></div>
-    <div class="stat-row"><span>GOOD</span><span id="rsGood">0</span></div>
-    <div class="stat-row"><span>MISS</span><span id="rsMiss">0</span></div>
-    <div class="stat-row"><span>MAX COMBO</span><span id="rsCombo">0</span></div>
-    <div class="stat-row"><span>ACCURACY</span><span id="rsAcc">0.00%</span></div>
+<!-- 结算界面 -->
+<div id="uiResult" class="screen hidden">
+  <div class="subtitle">游玩结算</div>
+  <div class="title" id="rsGrade">S</div>
+  <div class="rs-grid">
+    分数 <span id="rsScore">0</span><br>
+    最大连击 <span id="rsCombo">0</span><br>
+    Perfect <span id="rsPerfect">0</span><br>
+    Great <span id="rsGreat">0</span><br>
+    Good <span id="rsGood">0</span><br>
+    Miss <span id="rsMiss">0</span>
   </div>
   <div class="btn-group">
-    <button class="primary" id="btnResultRetry">再来一次</button>
-    <button id="btnResultMenu">返回主菜单</button>
+    <button class="primary" onclick="startGame(false)">再来一次</button>
+    <button onclick="showScreen('uiMenu')">返回主菜单</button>
   </div>
 </div>
 
@@ -128,142 +114,394 @@
 <input type="file" id="fileJson" accept=".json">
 
 <script>
-/* ==================== 核心变量 ==================== */
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
-let W, H, laneW, judgeY;
-const LANES = 4;
-const TRAVEL = 1.4; // 音符下落时间
-const HIT_WINDOW = 0.18;
+// ================= 全局变量 =================
+var cvs = document.getElementById('cvs');
+var ctx = cvs.getContext('2d');
+var W, H, laneW, judgeY;
 
-let audioCtx = null;
-let masterGain = null;
-let currentAudioSource = null;
+var audioCtx = null;
+var masterGain = null;
+var bgmSource = null;
+var bgmBuffer = null;
 
-// 游戏数据
-const App = {
-  screen: 'screenMenu',
-  songs: [{ id: 'synth', name: '内置合成曲 (128 BPM)', meta: '默认', type: 'synth' }],
-  selectedSong: null,
-  audioBuffer: null, // 导入的音频数据
-  customChart: null, // 导入的谱面
-  isRecording: false,
-  recNotes: [],      // 录制中的音符
-  
-  // 运行时状态
-  isPlaying: false,
-  isPaused: false,
-  startTime: 0,      // AudioContext 绝对时间
-  pauseTime: 0,      // 暂停时已经过去的时间
-  
-  notes: [],
-  score: 0, combo: 0, maxCombo: 0,
-  counts: { perfect: 0, great: 0, good: 0, miss: 0 },
-  totalNotes: 0, judgedNotes: 0,
-  endTime: 0,
-  
-  laneFlash: [0,0,0,0],
-  effects: [],
-  popups: [],
-  comboPop: 0
+var App = {
+    screen: 'uiMenu',
+    songs: [{id: 'synth', name: '内置合成曲', desc: '默认 128 BPM'}],
+    currentSong: {id: 'synth', name: '内置合成曲', desc: '默认 128 BPM'},
+    customChart: null,
+    
+    isPlaying: false,
+    isPaused: false,
+    isRec: false,
+    startTime: 0,
+    pauseOffset: 0,
+    
+    notes: [],
+    recNotes: [],
+    score: 0, combo: 0, maxCombo: 0,
+    counts: {perfect:0, great:0, good:0, miss:0},
+    endTime: 0
 };
 
-/* ==================== 画布初始化 ==================== */
+// ================= 画布自适应 =================
 function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  W = window.innerWidth; H = window.innerHeight;
-  canvas.width = W * dpr; canvas.height = H * dpr;
-  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  laneW = W / LANES;
-  judgeY = H * 0.8;
+    W = window.innerWidth; H = window.innerHeight;
+    cvs.width = W; cvs.height = H;
+    laneW = W / 4;
+    judgeY = H * 0.8;
 }
 window.addEventListener('resize', resize);
 resize();
 
-/* ==================== UI 切换 ==================== */
-function switchScreen(id) {
-  document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
-  if (id) {
-    document.getElementById(id).classList.remove('hidden');
-    App.screen = id;
-  } else {
-    App.screen = null;
-  }
-}
-
-/* ==================== 音频引擎 ==================== */
-function initAudio() {
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    audioCtx = new AC();
-    masterGain = audioCtx.createGain();
-    masterGain.gain.value = 0.5;
-    masterGain.connect(audioCtx.destination);
-  }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
-}
-
-function playHitSound(grade) {
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  const osc = audioCtx.createOscillator();
-  const gain = audioCtx.createGain();
-  osc.type = 'sine';
-  const freq = grade === 'perfect' ? 1600 : grade === 'great' ? 1200 : 800;
-  osc.frequency.setValueAtTime(freq, t);
-  osc.frequency.exponentialRampToValueAtTime(freq * 0.5, t + 0.05);
-  gain.gain.setValueAtTime(0.1, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
-  osc.connect(gain); gain.connect(masterGain);
-  osc.start(t); osc.stop(t + 0.1);
-}
-
-/* ==================== 谱面生成 ==================== */
-function generateDefaultChart() {
-  const notes = [];
-  let beat = 4;
-  while (beat < 80) {
-    // 简单随机生成
-    if (Math.random() < 0.3) {
-      notes.push({ time: beat * 0.46875, lane: Math.floor(Math.random()*4), judged: false });
-      beat += 1;
-    } else {
-      notes.push({ time: beat * 0.46875, lane: 0, judged: false });
-      notes.push({ time: beat * 0.46875, lane: 3, judged: false });
-      beat += 2;
+// ================= UI 控制 =================
+function showScreen(id) {
+    var screens = document.querySelectorAll('.screen');
+    for (var i=0; i<screens.length; i++) {
+        screens[i].className = 'screen hidden';
     }
-  }
-  return notes.sort((a,b)=>a.time-b.time);
+    if (id) {
+        document.getElementById(id).className = 'screen';
+        App.screen = id;
+    } else {
+        App.screen = null;
+    }
 }
 
-/* ==================== 游戏控制 ==================== */
-function startGame() {
-  initAudio();
-  switchScreen(null);
-  document.getElementById('hud').style.display = 'flex';
-  App.isPlaying = true;
-  App.isPaused = false;
-  
-  App.score = 0; App.combo = 0; App.maxCombo = 0;
-  App.counts = { perfect: 0, great: 0, good: 0, miss: 0 };
-  App.effects = []; App.popups = [];
-  App.laneFlash = [0,0,0,0];
-  App.judgedNotes = 0;
-  App.recNotes = [];
+function goSelect() {
+    renderList();
+    showScreen('uiSelect');
+}
 
-  const delay = 2.0; // 准备时间
-  App.startTime = audioCtx.currentTime + delay;
+function renderList() {
+    var box = document.getElementById('songList');
+    box.innerHTML = '';
+    for (var i=0; i<App.songs.length; i++) {
+        var s = App.songs[i];
+        var div = document.createElement('div');
+        div.className = 'item' + (App.currentSong.id === s.id ? ' active' : '');
+        div.innerHTML = '<div class="item-title">' + s.name + '</div><div class="item-desc">' + s.desc + '</div>';
+        
+        // 闭包绑定点击事件
+        (function(song){
+            div.onclick = function() {
+                App.currentSong = song;
+                renderList();
+            };
+        })(s);
+        
+        box.appendChild(div);
+    }
+}
 
-  if (App.selectedSong.type === 'synth') {
-    App.notes = generateDefaultChart();
-    App.totalNotes = App.notes.length;
-    App.endTime = 40; // 合成曲固定长度
-    playSynthBGM();
-  } else {
-    if (App.isRecording) {
-      App.notes = [];
-      App.totalNotes = 0;
-      App.endTime = App应用.audioBuffer音频缓冲区.duration时长;应用.结束时间 = 应用.音频缓冲区.时长;
-    } else {} 否则 {
-      App.notes = App应用.customChart自定义图表 ? App应用.customChart自定义图表.map地图(n => ({...n, judged判断: false})) 
+// ================= 音频初始化 =================
+function initAudio() {
+    if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+            audioCtx = new AC();
+            masterGain = audioCtx.createGain();
+            masterGain.gain.value = 0.5;
+            masterGain.connect(audioCtx.destination);
+        }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
+}
+
+function playBeep(grade) {
+    if (!audioCtx) return;
+    var t = audioCtx.currentTime;
+    var o = audioCtx.createOscillator();
+    var g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(grade==='perfect'?1500:(grade==='great'?1100:800), t);
+    o.frequency.exponentialRampToValueAtTime(400, t + 0.05);
+    g.gain.setValueAtTime(0.1, t);
+    g.gain.exponentialRampToValueAtTime(0.01, t + 0.08);
+    o.connect(g); g.connect(masterGain);
+    o.start(t); o.stop(t + 0.1);
+}
+
+// ================= 游戏逻辑 =================
+function getTime() {
+    if (!App.isPlaying || App.isPaused || !audioCtx) return -999;
+    return audioCtx.currentTime - App.startTime;
+}
+
+function startGame(isRec) {
+    if (!App.currentSong && !App.customChart) {
+        alert('请先选择一首歌曲！'); return;
+    }
+    initAudio();
+    if (!audioCtx) {
+        alert('您的浏览器不支持音频功能，无法游玩。'); return;
+    }
+
+    App.isRec = isRec;
+    App.isPlaying = true;
+    App.isPaused = false;
+    App.score = 0; App.combo = 0; App.maxCombo = 0;
+    App.counts = {perfect:0, great:0, good:0, miss:0};
+    App.recNotes = [];
+    App.notes = [];
+    App.pauseOffset = 0;
+    
+    showScreen(null);
+    document.getElementById('topBar').style.display = 'flex';
+
+    // 延迟 2 秒开始，给玩家准备时间
+    App.startTime = audioCtx.currentTime + 2.0;
+
+    // 准备谱面
+    if (App.isRec) {
+        App.endTime = bgmBuffer ? bgmBuffer.duration : 60;
+    } else {
+        if (App.customChart) {
+            App.notes = App.customChart;
+        } else {
+            // 默认随便生成一点音符
+            for (var i=1; i<30; i++) {
+                App.notes.push({time: i*0.5, lane: Math.floor(Math.random()*4), judged:false});
+            }
+        }
+        App.endTime = bgmBuffer ? bgmBuffer.duration : 30;
+    }
+
+    // 播放音频
+    if (bgmBuffer) {
+        bgmSource = audioCtx.createBufferSource();
+        bgmSource.buffer = bgmBuffer;
+        bgmSource.connect(masterGain);
+        bgmSource.start(App.startTime);
+    } else {
+        // 没有导入音频，模拟一个时长
+        App.endTime = 30;
+    }
+}
+
+function pauseGame() {
+    if (!App.isPlaying || App.isPaused) return;
+    App.isPaused = true;
+    App.pauseOffset = audioCtx.currentTime - App.startTime;
+    if (bgmSource) { try{bgmSource.stop();}catch(e){} }
+    showScreen('uiPause');
+}
+
+function resumeGame() {
+    if (!App.isPlaying || !App.isPaused) return;
+    App.isPaused = false;
+    showScreen(null);
+    App.startTime = audioCtx.currentTime - App.pauseOffset;
+    if (bgmBuffer) {
+        bgmSource = audioCtx.createBufferSource();
+        bgmSource.buffer = bgmBuffer;
+        bgmSource.connect(masterGain);
+        bgmSource.start(0, App.pauseOffset);
+    }
+}
+
+function quitGame() {
+    App.isPlaying = false;
+    if (bgmSource) { try{bgmSource.stop();}catch(e){} }
+    document.getElementById('topBar').style.display = 'none';
+    
+    if (App.isRec && App.recNotes.length > 0) {
+        exportJson();
+    }
+    showScreen('uiMenu');
+}
+
+function endGame() {
+    App.isPlaying = false;
+    if (bgmSource) { try{bgmSource.stop();}catch(e){} }
+    document.getElementById('topBar').style.display = 'none';
+    
+    var total = App.counts.perfect + App.counts.great + App.counts.good + App.counts.miss;
+    var acc = total > 0 ? ((App.counts.perfect*100 + App.counts.great*70 + App.counts.good*40) / total) : 0;
+    var grade = 'D';
+    if (acc >= 95) grade = 'S';
+    else if (acc >= 85) grade = 'A';
+    else if (acc >= 70) grade = 'B';
+    else if (acc >= 50) grade = 'C';
+
+    document.getElementById('rsGrade').innerText = grade;
+    document.getElementById('rsScore').innerText = App.score;
+    document.getElementById('rsCombo').innerText = App.maxCombo;
+    document.getElementById('rsPerfect').innerText = App.counts.perfect;
+    document.getElementById('rsGreat').innerText = App.counts.great;
+    document.getElementById('rsGood').innerText = App.counts.good;
+    document.getElementById('rsMiss').innerText = App.counts.miss;
+    
+    showScreen('uiResult');
+}
+
+// ================= 输入处理 =================
+function hit(lane) {
+    if (!App.isPlaying || App.isPaused) return;
+    var t = getTime();
+    if (t < 0) return;
+
+    if (App.isRec) {
+        App.recNotes.push({time: t, lane: lane});
+        playBeep('perfect');
+        return;
+    }
+
+    var closest = null, minDiff = 999;
+    for (var i=0; i<App.notes.length; i++) {
+        var n = App.notes[i];
+        if (n.judged || n.lane !== lane) continue;
+        var diff = Math.abs(n.time - t);
+        if (diff < minDiff) { minDiff = diff; closest = n; }
+    }
+
+    if (closest && minDiff <= 0.18) {
+        closest.judged = true;
+        App.combo++;
+        if (App.combo > App.maxCombo) App.maxCombo = App.combo;
+        
+        var g = 'good';
+        if (minDiff < 0.06) g = 'perfect';
+        else if (minDiff < 0.12) g = 'great';
+        
+        App.counts[g]++;
+        App.score += (g==='perfect'?1000:(g==='great'?700:400));
+        playBeep(g);
+    }
+}
+
+// 完美支持双押
+cvs.addEventListener('touchstart', function(e) {
+    e.preventDefault();
+    if (!App.isPlaying || App.isPaused) return;
+    var rect = cvs.getBoundingClientRect();
+    for (var i=0; i<e.changedTouches.length; i++) {
+        var touch = e.changedTouches[i];
+        var x = touch.clientX - rect.left;
+        var lane = Math.floor(x / laneW);
+        if (lane >= 0 && lane < 4) hit(lane);
+    }
+}, {passive: false});
+
+cvs.addEventListener('mousedown', function(e) {
+    if (!App.isPlaying || App.isPaused) return;
+    var rect = cvs.getBoundingClientRect();
+    var lane = Math.floor((e.clientX - rect.left) / laneW);
+    if (lane >= 0 && lane < 4) hit(lane);
+});
+
+// ================= 主循环 =================
+function loop() {
+    requestAnimationFrame(loop);
+    
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, H);
+    
+    if (App.isPlaying) {
+        var t = getTime();
+        // 画轨道
+        for (var i=0; i<4; i++) {
+            ctx.fillStyle = i%2===0 ? '#050505' : '#111';
+            ctx.fillRect(i*laneW, 0, laneW, H);
+        }
+        // 判定线
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, judgeY, W, 2);
+        
+        // 音符
+        if (!App.isRec && t >= 0) {
+            for (var j=0; j<App.notes.length; j++) {
+                var n = App.notes[j];
+                if (n.judged) continue;
+                var y = judgeY - (n.time - t) * (judgeY / 1.4);
+                if (y > -50 && y < H) {
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(n.lane*laneW + laneW*0.15, y - 10, laneW*0.7, 20);
+                }
+                // MISS判定
+                if (t - n.time > 0.18) {
+                    n.judged = true;
+                    App.combo = 0;
+                    App.counts.miss++;
+                }
+            }
+        }
+        
+        // 结束判定
+        if (t > App.endTime) {
+            endGame();
+        }
+    }
+}
+requestAnimationFrame(loop);
+
+// ================= 文件导入 =================
+document.getElementById('fileAudio').onchange = function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    initAudio();
+    
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+        // 兼容旧版语法
+        audioCtx.decodeAudioData(ev.target.result, function(buffer) {
+            bgmBuffer = buffer;
+            var song = {
+                id: 'local_' + new Date().getTime(),
+                name: file.name,
+                desc: '本地导入',
+                type: 'audio'
+            };
+            App.songs.push(song);
+            App.currentSong = song;
+            alert('导入成功！');
+            if (App.screen === 'uiMenu') goSelect();
+        }, function(err) {
+            alert('音频解析失败，请换一首歌');
+        });
+    };
+    reader.readAsArrayBuffer(file);
+    e.target.value = '';
+};
+
+document.getElementById('fileJson').onchange = function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+        try {
+            var data = JSON.parse(ev.target.result);
+            if (data.notes && data.notes.length > 0) {
+                App.customChart = data.notes;
+                alert('谱面导入成功！请选择歌曲作为背景音乐，然后点击开始游玩。');
+                goSelect();
+            } else {
+                alert('谱面为空或格式错误');
+            }
+        } catch(err) {
+            alert('读取失败，不是合法的 JSON 文件');
+        }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+};
+
+function exportJson() {
+    var data = { songName: App.currentSong.name, notes: App.recNotes };
+    var blob = new Blob([JSON.stringify(data)], {type: 'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'chart_' + new Date().getTime() + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+}
+
+// 绑定控制按钮
+document.getElementById('btnPause').onclick = pauseGame;
+document.getElementById('btnQuit').onclick = quitGame;
+
+</script>
+</body>
+</html>
