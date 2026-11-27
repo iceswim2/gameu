@@ -11,51 +11,33 @@
   html,body{ height:100%; overflow:hidden; background:#000; }
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-    color:#fff;
-    -webkit-user-select:none; user-select:none;
-    -webkit-tap-highlight-color:transparent;
-    touch-action:none;
-    overscroll-behavior:none;
+    color:#fff; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+    touch-action:none; overscroll-behavior:none;
   }
   canvas{ position:fixed; inset:0; display:block; touch-action:none; }
-
   .overlay{
-    position:fixed; inset:0; z-index:20;
-    display:flex; flex-direction:column;
-    align-items:center; justify-content:center;
-    gap:18px; padding:24px; text-align:center;
-    background:rgba(0,0,0,.86);
-    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center;
+    background:rgba(0,0,0,.86); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
     transition:opacity .35s ease, visibility .35s;
   }
   .overlay.hidden{ opacity:0; visibility:hidden; pointer-events:none; }
-
   .title{
-    font-size:clamp(60px,19vw,104px); font-weight:900; line-height:1;
-    letter-spacing:.16em; text-indent:.16em;
-    background:linear-gradient(180deg,#fff 0%,#666 100%);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
+    font-size:clamp(60px,19vw,104px); font-weight:900; line-height:1; letter-spacing:.16em; text-indent:.16em;
+    background:linear-gradient(180deg,#fff 0%,#666 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
   }
   .subtitle{ font-size:12px; letter-spacing:.36em; text-indent:.36em; color:rgba(255,255,255,.4); }
   .hint{ font-size:11px; letter-spacing:.16em; color:rgba(255,255,255,.26); margin-top:6px; }
-
   button{
-    font-family:inherit;
-    background:#fff; color:#000; border:none;
-    padding:16px 52px; border-radius:999px;
-    font-size:15px; font-weight:800;
-    letter-spacing:.2em; text-indent:.2em;
-    cursor:pointer;
-    transition:transform .12s ease, box-shadow .25s ease;
-    box-shadow:0 0 0 rgba(255,255,255,0);
+    font-family:inherit; background:#fff; color:#000; border:none; padding:16px 52px; border-radius:999px;
+    font-size:15px; font-weight:800; letter-spacing:.2em; text-indent:.2em; cursor:pointer;
+    transition:transform .12s ease, box-shadow .25s ease; box-shadow:0 0 0 rgba(255,255,255,0);
   }
   button:active{ transform:scale(.94); box-shadow:0 0 40px rgba(255,255,255,.4); }
-
   .rsTitle{ font-size:11px; letter-spacing:.5em; text-indent:.5em; color:rgba(255,255,255,.35); }
   .rsGrade{
     font-size:92px; font-weight:900; line-height:.9; letter-spacing:.02em;
-    background:linear-gradient(180deg,#fff 0%,#777 100%);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
+    background:linear-gradient(180deg,#fff 0%,#777 100%); -webkit-background-clip:text; background-clip:text; color:transparent;
   }
   .rsScore{ font-size:34px; font-weight:800; font-variant-numeric:tabular-nums; letter-spacing:.04em; }
   .rsGrid{ width:min(320px,86vw); display:flex; flex-direction:column; gap:11px; margin:4px 0; }
@@ -68,7 +50,6 @@
 
 <canvas id="game"></canvas>
 
-<!-- 开始界面 -->
 <div id="startScreen" class="overlay">
   <div class="title">DROP</div>
   <div class="subtitle">落 · 4K 下落式音游</div>
@@ -76,7 +57,6 @@
   <div class="hint">点击轨道 / 键盘 D F J K</div>
 </div>
 
-<!-- 结算界面 -->
 <div id="resultScreen" class="overlay hidden">
   <div class="rsTitle">RESULT</div>
   <div class="rsGrade" id="rsGrade">S</div>
@@ -96,19 +76,10 @@
 (() => {
 'use strict';
 
-/* ==================== 配置 ==================== */
-const LANES        = 4;
-const BPM          = 128;
-const BEAT         = 60 / BPM;
-const TRAVEL       = 1.35;    // 音符从顶部落到判定线的时间（秒）
-const HIT_WINDOW   = 0.18;    // 最宽判定窗口
-const PERFECT_W    = 0.055;
-const GREAT_W      = 0.11;
-const LEAD_IN      = 2.6;     // 倒计时
-const JUDGE_Y_RATIO= 0.78;
+const LANES = 4, BPM = 128, BEAT = 60 / BPM, TRAVEL = 1.35;
+const HIT_WINDOW = 0.18, PERFECT_W = 0.055, GREAT_W = 0.11, LEAD_IN = 2.6, JUDGE_Y_RATIO = 0.78;
 const FONT = '-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif';
 
-/* ==================== 工具 ==================== */
 function mulberry32(a){
   return function(){
     a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -118,7 +89,6 @@ function mulberry32(a){
   };
 }
 
-/* ==================== 画布 ==================== */
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1, laneW = 0, judgeY = 0, safeTop = 0;
@@ -127,19 +97,13 @@ function updateSafeArea(){
   const v = getComputedStyle(document.documentElement).getPropertyValue('--safe-top');
   safeTop = parseFloat(v) || 0;
 }
-
 function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth;
-  H = window.innerHeight;
-  canvas.width  = Math.round(W * DPR);
-  canvas.height = Math.round(H * DPR);
-  canvas.style.width  = W + 'px';
-  canvas.style.height = H + 'px';
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  laneW  = W / LANES;
-  judgeY = H * JUDGE_Y_RATIO;
-  updateSafeArea();
+  laneW = W / LANES; judgeY = H * JUDGE_Y_RATIO; updateSafeArea();
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -149,153 +113,309 @@ function roundRect(x, y, w, h, r){
   r = Math.min(r, w / 2, h / 2);
   ctx.beginPath();
   ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y,     x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x,     y + h, r);
-  ctx.arcTo(x,     y + h, x,     y,     r);
-  ctx.arcTo(x,     y,     x + w, y,     r);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
 }
 
-/* ==================== 音频 ==================== */
 let audioCtx = null, masterGain = null, noiseBuf = null;
-
 function initAudio(){
   if (audioCtx) return;
   const AC = window.AudioContext || window.webkitAudioContext;
-  audioCtx = new AC();
-  masterGain = audioCtx.createGain();
-  masterGain.gain.value = 0.45;
-  masterGain.connect(audioCtx.destination);
-
-  const len = Math.floor(audioCtx.sampleRate * 0.4);
-  noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  if (!AC) return; // 如果设备不支持音频，直接跳过，保证游戏能玩
+  try {
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.45;
+    masterGain.connect(audioCtx.destination);
+    const len = Math.floor(audioCtx.sampleRate * 0.4);
+    noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+  } catch(e) { audioCtx = null; }
 }
-
 function kick(time){
-  const o = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  o.frequency.setValueAtTime(150, time);
-  o.frequency.exponentialRampToValueAtTime(46, time + 0.11);
-  g.gain.setValueAtTime(0.9, time);
-  g.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
-  o.connect(g).connect(masterGain);
-  o.start(time); o.stop(time + 0.24);
+  if(!audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.frequency.setValueAtTime(150, time); o.frequency.exponentialRampToValueAtTime(46, time + 0.11);
+  g.gain.setValueAtTime(0.9, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.22);
+  o.connect(g).connect(masterGain); o.start(time); o.stop(time + 0.24);
 }
-
 function snare(time){
-  const s = audioCtx.createBufferSource();
-  s.buffer = noiseBuf;
-  const bp = audioCtx.createBiquadFilter();
-  bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.9;
-  const g = audioCtx.createGain();
-  g.gain.setValueAtTime(0.4, time);
-  g.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
-  s.connect(bp); bp.connect(g); g.connect(masterGain);
-  s.start(time); s.stop(time + 0.15);
+  if(!audioCtx) return;
+  const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
+  const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1800; bp.Q.value = 0.9;
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(0.4, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.13);
+  s.connect(bp); bp.connect(g); g.connect(masterGain); s.start(time); s.stop(time + 0.15);
 }
-
 function hat(time, vol){
-  const s = audioCtx.createBufferSource();
-  s.buffer = noiseBuf;
-  const hp = audioCtx.createBiquadFilter();
-  hp.type = 'highpass'; hp.frequency.value = 8200;
-  const g = audioCtx.createGain();
-  g.gain.setValueAtTime(vol, time);
-  g.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
-  s.connect(hp); hp.connect(g); g.connect(masterGain);
-  s.start(time); s.stop(time + 0.06);
+  if(!audioCtx) return;
+  const s = audioCtx.createBufferSource(); s.buffer = noiseBuf;
+  const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 8200;
+  const g = audioCtx.createGain(); g.gain.setValueAtTime(vol, time); g.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+  s.connect(hp); hp.connect(g); g.connect(masterGain); s.start(time); s.stop(time + 0.06);
 }
-
 function playHit(grade){
   if (!audioCtx) return;
   const t = audioCtx.currentTime;
   const base = grade === 'perfect' ? 1600 : grade === 'great' ? 1250 : 950;
-  const o = audioCtx.createOscillator();
-  const g = audioCtx.createGain();
-  o.type = 'sine';
-  o.frequency.setValueAtTime(base, t);
-  o.frequency.exponentialRampToValueAtTime(base * 0.6, t + 0.05);
-  g.gain.setValueAtTime(0.12, t);
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-  o.connect(g).connect(masterGain);
-  o.start(t); o.stop(t + 0.08);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(base, t); o.frequency.exponentialRampToValueAtTime(base * 0.6, t + 0.05);
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+  o.connect(g).connect(masterGain); o.start(t); o.stop(t + 0.08);
 }
 
-/* ==================== 谱面 ==================== */
 function buildChart(){
-  const rnd = mulberry32(20260227);
-  const list = [];
-  const push = (beat, lane) => list.push({
-    time: beat * BEAT, lane, judged: false, hit: false, missed: false
-  });
-
+  const rnd = mulberry32(20260227); const list = [];
+  const push = (beat, lane) => list.push({ time: beat * BEAT, lane, judged: false, hit: false, missed: false });
   let b = 4;
   while (b < 96) {
     const r = rnd();
-    if (r < 0.30) {                       // 四分单键
-      for (let i = 0; i < 4; i++) push(b + i, Math.floor(rnd() * 4));
-      b += 4;
-    } else if (r < 0.55) {                // 八分交替
-      let l = Math.floor(rnd() * 4);
-      for (let i = 0; i < 8; i++) {
-        push(b + i * 0.5, l);
-        l = (l + 1 + Math.floor(rnd() * 3)) % 4;
-      }
-      b += 4;
-    } else if (r < 0.75) {                // 双押
-      for (let i = 0; i < 4; i++) {
-        const p = rnd() < 0.5 ? [0, 3] : [1, 2];
-        push(b + i, p[0]); push(b + i, p[1]);
-      }
-      b += 4;
-    } else if (r < 0.90) {                // 混合
-      push(b, 0); push(b, 3);
-      push(b + 1, 1);
-      push(b + 2, 0); push(b + 2, 3);
-      push(b + 3, 2);
-      b += 4;
-    } else {                              // 跑动
-      const seq = [0, 1, 2, 3, 2, 1, 0, 1];
-      const off = Math.floor(rnd() * 4);
-      for (let i = 0; i < 8; i++) push(b + i * 0.5, (seq[i] + off) % 4);
-      b += 4;
-    }
+    if (r < 0.30) { for (let i = 0; i < 4; i++) push(b + i, Math.floor(rnd() * 4)); b += 4; }
+    else if (r < 0.55) { let l = Math.floor(rnd() * 4); for (let i = 0; i < 8; i++) { push(b + i * 0.5, l); l = (l + 1 + Math.floor(rnd() * 3)) % 4; } b += 4; }
+    else if (r < 0.75) { for (let i = 0; i < 4; i++) { const p = rnd() < 0.5 ? [0, 3] : [1, 2]; push(b + i, p[0]); push(b + i, p[1]); } b += 4; }
+    else if (r < 0.90) { push(b, 0); push(b, 3); push(b + 1, 1); push(b + 2, 0); push(b + 2, 3); push(b + 3, 2); b += 4; }
+    else { const seq = [0, 1, 2, 3, 2, 1, 0, 1], off = Math.floor(rnd() * 4); for (let i = 0; i < 8; i++) push(b + i * 0.5, (seq[i] + off) % 4); b += 4; }
   }
-  list.sort((a, c) => a.time - c.time);
-  return list;
+  list.sort((a, c) => a.time - c.time); return list;
 }
 
-/* ==================== 状态 ==================== */
 const state = {
-  running: false,
-  finished完成: false,
-  audioStart: 0,
-  notes: [],音符: [],
-  score: 0,分数: 0,
-  combo: 0,连击: 0,
-  maxCombo: 0,最大连击: 0,
-  counts: { perfect: 0, great: 0, good: 0, miss: 0 },
-  total: 0,总计: 0,
-  judgedCount: 0,判定次数: 0,
-  endTime: 0,结束时间: 0,
-  laneFlash: [0, 0, 0, 0],
-  comboPop: 0,连击弹出: 0,
-  effects: [],
-  popups: [],
+  running: false, finished: false, audioStart: 0, notes: [], score: 0, combo: 0, maxCombo: 0,
+  counts: { perfect: 0, great: 0, good: 0, miss: 0 }, total: 0, judgedCount: 0, endTime: 0,
+  laneFlash: [0, 0, 0, 0], comboPop: 0, effects: [], popups: []
 };
 
-let stepIndex = 0;
-let nextStepTime = 0;
+let stepIndex = 0, nextStepTime = 0;
+function now(){ return audioCtx ? audioCtx.currentTime - state.audioStart : (performance.now() / 1000 - state.audioStart); }
 
-function now(){
-  if (!audioCtx) return 0;
-  return audioCtx.currentTime - state.audioStart;
+function scheduler(){
+  if (!audioCtx || !state.running || state.finished) return;
+  const ct = audioCtx.currentTime; let guard = 0;
+  while (nextStepTime < ct + 0.2 && guard++ < 64) {
+    if (nextStepTime >= ct - 0.05) {
+      const s = stepIndex % 8;
+      if (s === 0 || s === 4) kick(nextStepTime);
+      if (s === 2 || s === 6) snare(nextStepTime);
+      hat(nextStepTime, s % 2 === 0 ? 0.14 : 0.08);
+    }
+    nextStepTime += BEAT / 2; stepIndex++;
+  }
 }
 
-/* ==================== 音乐调度 ==================== */
-function函数 scheduler调度器(){函数 调度器(){
-  if (!audioCtx || !state.running || state.finished完成) return返回;
-  const常量 ct = audioCtx.currentTime当前时间;
-  let让 guard保护 = 0;
+function hitLane(lane){
+  if (!state.running || state.finished) return;
+  const t = now(); if (t < 0) return;
+  state.laneFlash[lane] = 1;
+  let best = null, bestDiff = Infinity;
+  for (const n of state.notes) {
+    if (n.judged || n.lane !== lane) continue;
+    const d = Math.abs(n.time - t); if (d < bestDiff) { bestDiff = d; best = n; }
+  }
+  if (!best || bestDiff > HIT_WINDOW) return;
+  best.judged = true; best.hit = true; state.judgedCount++;
+  let grade = 'good';
+  if (bestDiff <= PERFECT_W) grade = 'perfect'; else if (bestDiff <= GREAT_W) grade = 'great';
+  state.counts[grade]++; state.combo++;
+  if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+  state.score += grade === 'perfect' ? 1000 : grade === 'great' ? 700 : 400;
+  state.comboPop = 1; addEffect(lane); addPopup(grade.toUpperCase()); playHit(grade);
+}
+
+function checkMiss(t){
+  for (const n of state.notes) {
+    if (!n.judged && t - n.time > HIT_WINDOW) {
+      n.judged = true; n.missed = true; state.judgedCount++; state.counts.miss++;
+      state.combo = 0; addPopup('MISS');
+    }
+  }
+}
+function accuracy(){
+  const c = state.counts, tot = c.perfect + c.great + c.good + c.miss;
+  return tot ? (c.perfect * 100 + c.great * 70 + c.good * 40) / tot : 100;
+}
+function addEffect(lane){ state.effects.push({ x: lane * laneW + laneW / 2, y: judgeY, life: 0, max: 0.34 }); }
+function addPopup(text){ state.popups.push({ text, life: 0, max: 0.5 }); }
+
+function startGame(){
+  // 立即恢复音频上下文，解决手机端点击无反应
+  initAudio();
+  if (audioCtx && audioCtx.state === 'suspended') { audioCtx.resume(); }
+
+  state.running = true; state.finished = false;
+  state.audioStart = performance.now() / 1000 + LEAD_IN; // 使用 performance.now 兜底，防止没有声音时时间不走
+  if(audioCtx) state.audioStart = audioCtx.currentTime + LEAD_IN;
+
+  state.notes = buildChart(); state.score = 0; state.combo = 0; state.maxCombo = 0;
+  state.counts = { perfect: 0, great: 0, good: 0, miss: 0 };
+  state.total = state.notes.length; state.judgedCount = 0;
+  state.endTime = state.notes[state.notes.length - 1].time + 2.0;
+  state.laneFlash = [0, 0, 0, 0]; state.comboPop = 0;
+  state.effects.length = 0; state.popups.length = 0;
+  stepIndex = 0; nextStepTime = state.audioStart;
+
+  document.getElementById('startScreen').classList.add('hidden');
+  document.getElementById('resultScreen').classList.add('hidden');
+}
+
+function finishGame(){
+  state.finished = true;
+  const acc = accuracy(); let grade = 'D';
+  if (acc >= 96) grade = 'S'; else if (acc >= 90) grade = 'A'; else if (acc >= 80) grade = 'B'; else if (acc >= 65) grade = 'C';
+  document.getElementById('rsGrade').textContent = grade;
+  document.getElementById('rsScore').textContent = state.score;
+  document.getElementById('rsPerfect').textContent = state.counts.perfect;
+  document.getElementById('rsGreat').textContent = state.counts.great;
+  document.getElementById('rsGood').textContent = state.counts.good;
+  document.getElementById('rsMiss').textContent = state.counts.miss;
+  document.getElementById('rsCombo').textContent = state.maxCombo;
+  document.getElementById('rsAcc').textContent = acc.toFixed(2) + '%';
+  document.getElementById('resultScreen').classList.remove('hidden');
+}
+
+function updateEffects(dt){
+  for (let i = state.effects.length - 1; i >= 0; i--) { const e = state.effects[i]; e.life += dt; if (e.life >= e.max) state.effects.splice(i, 1); }
+  for (let i = state.popups.length - 1; i >= 0; i--) { const p = state.popups[i]; p.life += dt; if (p.life >= p.max) state.popups.splice(i, 1); }
+  for (let i = 0; i < LANES; i++) state.laneFlash[i] = Math.max(0, state.laneFlash[i] - dt * 5.5);
+  state.comboPop = Math.max(0, state.comboPop - dt * 5);
+}
+
+function drawLanes(){
+  for (let i = 0; i < LANES; i++) { ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.030)' : 'rgba(255,255,255,0.008)'; ctx.fillRect(i * laneW, 0, laneW, H); }
+  ctx.fillStyle = 'rgba(255,255,255,0.10)';
+  for (let i = 1; i < LANES; i++) ctx.fillRect(Math.round(i * laneW), 0, 1, H);
+  for (let i = 0; i < LANES; i++) {
+    const f = state.laneFlash[i];
+    if (f > 0.01) {
+      const top = judgeY - H * 0.5, g = ctx.createLinearGradient(0, judgeY, 0, top);
+      g.addColorStop(0, 'rgba(255,255,255,' + (0.26 * f).toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(i * laneW, top, laneW, H * 0.5);
+    }
+  }
+}
+
+function drawNotes(t){
+  const speed = judgeY / TRAVEL, noteW = Math.min(laneW * 0.68, 92), noteH = Math.min(laneW * 0.26, 22), rad = noteH / 2;
+  for (const n of state.notes) {
+    if (n.judged) continue;
+    const dt = n.time - t, y = judgeY - dt * speed;
+    if (y < -noteH * 2 || y > judgeY + noteH * 2) continue;
+    const cx = n.lane * laneW + laneW / 2, tailH = Math.min(90, y);
+    if (tailH > 4) { const g = ctx.createLinearGradient(0, y - tailH, 0, y); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,0.16)'); ctx.fillStyle = g; ctx.fillRect(cx - noteW * 0.11, y - tailH, noteW * 0.22, tailH); }
+    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.85)'; ctx.shadowBlur = 13; ctx.fillStyle = '#fff';
+    roundRect(cx - noteW / 2, y - noteH / 2, noteW, noteH, rad); ctx.fill(); ctx.restore();
+  }
+}
+
+function drawJudgeLine(){ ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.9)'; ctx.shadowBlur = 16; ctx.fillStyle = '#fff'; ctx.fillRect(0, judgeY - 1, W, 2); ctx.restore(); }
+
+function drawKeys(){
+  const keyTop = judgeY + 18, keyH = Math.min((H - judgeY) * 0.42, 56), keyW = laneW * 0.56;
+  for (let i = 0; i < LANES; i++) {
+    const cx = i * laneW + laneW / 2, f = state.laneFlash[i];
+    roundRect(cx - keyW / 2, keyTop, keyW, keyH, keyH * 0.3);
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.045 + 0.32 * f).toFixed(3) + ')'; ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,' + (0.20 + 0.6 * f).toFixed(3) + ')'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+}
+
+function drawEffects(){
+  for (const e of state.effects) {
+    const p = e.life / e.max, r = 8 + p * laneW * 0.55;
+    ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,' + ((1 - p) * 0.75).toFixed(3) + ')'; ctx.lineWidth = 3 * (1 - p) + 0.6; ctx.stroke();
+  }
+}
+
+function drawPopups(){
+  if (!state.popups.length) return;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const p of state.popups) {
+    const k = p.life / p.max, alpha = 1 - k, y = judgeY - 128 - k * 32;
+    ctx.font = '800 26px ' + FONT;
+    ctx.fillStyle = p.text === 'MISS' ? 'rgba(160,160,160,' + (alpha * 0.85).toFixed(3) + ')' : 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
+    ctx.fillText(p.text, W / 2, y);
+  }
+}
+
+function drawHUD(){
+  ctx.textBaseline = 'top';
+  const prog = state.total ? state.judgedCount / state.total : 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(0, 0, W, 2);
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(0, 0, W * prog, 2);
+  const top = safeTop + 20;
+  ctx.textAlign = 'left'; ctx.font = '600 10px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,0.40)'; ctx.fillText('SCORE', 20, top);
+  ctx.font = '700 24px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(String(state.score).padStart(7, '0'), 20, top + 15);
+  ctx.textAlign = 'right'; ctx.font = '600 10px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,0.40)'; ctx.fillText('ACCURACY', W - 20, top);
+  ctx.font = '700 24px ' + FONT; ctx.fillStyle = '#fff'; ctx.fillText(accuracy().toFixed(2) + '%', W - 20, top + 15);
+  if (state.combo >= 2) {
+    const pop = state.comboPop, size = 40 + pop * 16;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.save(); ctx.shadowColor = 'rgba(255,255,255,0.45)'; ctx.shadowBlur = 24;
+    ctx.font = '800 ' + size.toFixed(0) + 'px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,' + (0.86 + 0.14 * pop).toFixed(3) + ')';
+    ctx.fillText(String(state.combo), W / 2, judgeY - 92); ctx.restore();
+    ctx.font = '600 10px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,0.40)'; ctx.fillText('COMBO', W / 2, judgeY - 72);
+    ctx.textBaseline = 'top';
+  }
+}
+
+function drawCountdown(t){
+  const remain = -t; if (remain <= 0 || remain > 3.2) return;
+  const n = Math.ceil(remain), frac = remain - Math.floor(remain), scale = 1 + (1 - frac) * 0.28, alpha = Math.min(1, frac * 2.2);
+  ctx.save(); ctx.translate(W / 2, H * 0.44); ctx.scale(scale, scale);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '900 92px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,' + alpha.toFixed(3) + ')';
+  ctx.fillText(String(n), 0, 0); ctx.restore();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '600 11px ' + FONT; ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillText('READY', W / 2, H * 0.44 + 78);
+}
+
+function render(){
+  const t = state.running ? now() : 0;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  drawLanes();
+  if (state.running && !state.finished) drawNotes(t);
+  drawJudgeLine(); drawKeys(); drawEffects(); drawPopups();
+  if (state.running) { drawHUD(); if (!state.finished && t < 0) drawCountdown(t); }
+}
+
+let lastFrame = performance.now();
+function frame(){
+  requestAnimationFrame(frame);
+  const nowMs = performance.now(); let dt = (nowMs - lastFrame) / 1000; lastFrame = nowMs;
+  if (dt > 0.1) dt = 0.1;
+  if (state.running && !state.finished) {
+    const t = now();
+    if (t > 0) { checkMiss(t); if (t > state.endTime) finishGame(); }
+    scheduler();
+  }
+  updateEffects(dt); render();
+}
+
+const KEYMAP = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
+window.addEventListener('keydown', (e) => {
+  const lane = KEYMAP[e.code]; if (lane === undefined) return; e.preventDefault(); if (e.repeat) return; hitLane(lane);
+});
+
+// 修复手机端点击：兼容 touch 和 mouse
+function handleTouch(e){
+  if (!state.running || state.finished) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const x = clientX - rect.left;
+  const lane = Math.floor(x / laneW);
+  if (lane >= 0 && lane < LANES) hitLane(lane);
+}
+canvas.addEventListener('touchstart', handleTouch, { passive: false });
+canvas.addEventListener('mousedown', handleTouch, { passive: false });
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('retryBtn').addEventListener('click', startGame);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
